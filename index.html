@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Urbamov — Nouveau mot de passe</title>
+  <style>
+    :root {
+      --green: #4E8B33;
+      --green-dark: #3A6826;
+      --bg: #F7F4EE;
+      --ink: #1B2A1F;
+      --muted: #5C6B5E;
+      --border: #D9DED3;
+      --error: #C0392B;
+      --error-bg: #FDECEA;
+      --ok: #1E7E5A;
+      --ok-bg: #E6F4EC;
+    }
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .card {
+      background: #fff;
+      width: 100%;
+      max-width: 420px;
+      border-radius: 18px;
+      padding: 28px 24px 26px;
+      box-shadow: 0 12px 40px rgba(20, 48, 28, 0.12);
+      border: 1px solid var(--border);
+    }
+    .brand {
+      font-size: 24px;
+      font-weight: 800;
+      color: var(--green);
+      text-align: center;
+      letter-spacing: -0.5px;
+      margin-bottom: 4px;
+    }
+    h1 {
+      font-size: 20px;
+      text-align: center;
+      margin: 6px 0 4px;
+      color: var(--ink);
+    }
+    p.sub {
+      text-align: center;
+      color: var(--muted);
+      font-size: 14px;
+      margin: 0 0 20px;
+      line-height: 1.45;
+    }
+    label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 6px;
+      color: var(--ink);
+    }
+    input[type="password"] {
+      width: 100%;
+      padding: 13px 14px;
+      font-size: 16px;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      margin-bottom: 14px;
+      outline: none;
+      background: #fff;
+      color: var(--ink);
+    }
+    input[type="password"]:focus { border-color: var(--green); }
+    button {
+      width: 100%;
+      padding: 14px;
+      font-size: 16px;
+      font-weight: 700;
+      color: #fff;
+      background: var(--green);
+      border: none;
+      border-radius: 12px;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+    button:hover { background: var(--green-dark); }
+    button:disabled { opacity: 0.6; cursor: default; }
+    .msg {
+      padding: 12px 14px;
+      border-radius: 10px;
+      font-size: 14px;
+      margin-bottom: 16px;
+      line-height: 1.4;
+      display: none;
+    }
+    .msg.error { background: var(--error-bg); color: var(--error); display: block; }
+    .msg.ok { background: var(--ok-bg); color: var(--ok); display: block; }
+    .hint { font-size: 12px; color: var(--muted); margin: -6px 0 16px; }
+    .center { text-align: center; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="brand">Urbamov</div>
+    <h1>Nouveau mot de passe</h1>
+    <p class="sub">Choisissez un nouveau mot de passe pour votre compte.</p>
+
+    <div id="msg" class="msg"></div>
+
+    <form id="form">
+      <label for="pwd">Nouveau mot de passe</label>
+      <input id="pwd" type="password" autocomplete="new-password" placeholder="Min. 8 caractères, 1 majuscule, 1 chiffre" />
+      <label for="pwd2">Confirmer le mot de passe</label>
+      <input id="pwd2" type="password" autocomplete="new-password" placeholder="Retapez le mot de passe" />
+      <button id="submit" type="submit">Mettre à jour le mot de passe</button>
+    </form>
+  </div>
+
+  <script>
+    var SUPABASE_URL = "https://irjdvupmelhktbzrjebj.supabase.co";
+    var SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImlyamR2dXBtZWxoa3RienJqZWJqIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODEwOTM1MjAsImV4cCI6MjA5NjY2OTUyMH0.Ix1Lbrp7er95AXSkpS8f61bezhI7rd5W9BJozam6zsw";
+
+    var msgEl = document.getElementById("msg");
+    var form = document.getElementById("form");
+    var submitBtn = document.getElementById("submit");
+
+    function show(kind, text) {
+      msgEl.className = "msg " + kind;
+      msgEl.textContent = text;
+    }
+
+    // Récupère les tokens du fragment d'URL (#access_token=...&type=recovery...)
+    // ou des query params en repli (?access_token=...).
+    function parseTokens() {
+      var out = {};
+      var hash = window.location.hash ? window.location.hash.substring(1) : "";
+      var query = window.location.search ? window.location.search.substring(1) : "";
+      [hash, query].forEach(function (str) {
+        if (!str) return;
+        str.split("&").forEach(function (pair) {
+          var kv = pair.split("=");
+          if (kv[0]) out[decodeURIComponent(kv[0])] = decodeURIComponent(kv[1] || "");
+        });
+      });
+      return out;
+    }
+
+    var tokens = parseTokens();
+    var accessToken = tokens.access_token;
+
+    if (tokens.error_description) {
+      show("error", "Lien invalide : " + tokens.error_description);
+      submitBtn.disabled = true;
+    } else if (!accessToken) {
+      show("error", "Lien invalide ou expiré. Refaites une demande de réinitialisation depuis l'application.");
+      submitBtn.disabled = true;
+    }
+
+    form.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var pwd = document.getElementById("pwd").value;
+      var pwd2 = document.getElementById("pwd2").value;
+
+      if (!pwd || pwd.length < 8) { show("error", "Le mot de passe doit contenir au moins 8 caractères."); return; }
+      if (!/[A-Z]/.test(pwd)) { show("error", "Le mot de passe doit contenir au moins une majuscule."); return; }
+      if (!/[0-9]/.test(pwd)) { show("error", "Le mot de passe doit contenir au moins un chiffre."); return; }
+      if (pwd !== pwd2) { show("error", "Les mots de passe ne correspondent pas."); return; }
+      if (!accessToken) { show("error", "Session expirée. Refaites une demande depuis l'application."); return; }
+
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Mise à jour…";
+      msgEl.className = "msg";
+
+      fetch(SUPABASE_URL + "/auth/v1/user", {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          "apikey": SUPABASE_ANON_KEY,
+          "Authorization": "Bearer " + accessToken
+        },
+        body: JSON.stringify({ password: pwd })
+      })
+        .then(function (res) { return res.json().then(function (data) { return { ok: res.ok, data: data }; }); })
+        .then(function (r) {
+          if (r.ok) {
+            form.style.display = "none";
+            show("ok", "Mot de passe mis à jour ! Vous pouvez retourner dans l'application Urbamov et vous connecter avec votre nouveau mot de passe.");
+          } else {
+            var m = (r.data && (r.data.msg || r.data.error_description || r.data.message)) || "Erreur lors de la mise à jour.";
+            if (/expired|invalid/i.test(m)) m = "Le lien a expiré. Refaites une demande de réinitialisation depuis l'application.";
+            show("error", m);
+            submitBtn.disabled = false;
+            submitBtn.textContent = "Mettre à jour le mot de passe";
+          }
+        })
+        .catch(function () {
+          show("error", "Erreur réseau. Vérifiez votre connexion et réessayez.");
+          submitBtn.disabled = false;
+          submitBtn.textContent = "Mettre à jour le mot de passe";
+        });
+    });
+  </script>
+</body>
+</html>
